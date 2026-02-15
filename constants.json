@@ -1,0 +1,9 @@
+{
+    "mongo_collections":{
+        "jobs":"jobs",
+        "videos":"videos"
+    },
+    "qdrant_collections":{
+        "face_embeddings":"face_embeddings"
+    }
+}
