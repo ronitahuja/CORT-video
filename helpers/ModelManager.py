@@ -36,6 +36,6 @@ class ModelManager:
             cls._recognizer = get_model(recognizer_path)
 
             cls._detector.prepare(ctx_id=ctx_id, det_size=(640, 640))
-            cls._recognizer.prepare(ctx_id=ctx_id)
+            cls._recognizer.prepare(ctx_id=ctx_id, det_size=(640, 640))
 
         return cls._detector, cls._recognizer

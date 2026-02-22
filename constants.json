@@ -1,7 +1,8 @@
 {
     "mongo_collections":{
         "jobs":"jobs",
-        "videos":"videos"
+        "videos":"videos",
+        "tracks":"tracks"
     },
     "qdrant_collections":{
         "face_embeddings":"face_embeddings"
