@@ -12,10 +12,9 @@ class MongoHelper:
 
         self.client = MongoClient(
             os.getenv("MONGO_URI"),
-
-            serverSelectionTimeoutMS=5000,  
-            connectTimeoutMS=5000,        
-            socketTimeoutMS=5000          
+            serverSelectionTimeoutMS=5000,
+            connectTimeoutMS=5000,
+            socketTimeoutMS=5000,
         )
 
         self.db = self.client[os.getenv("MONGO_DB")]
@@ -58,14 +57,18 @@ class MongoHelper:
         except PyMongoError as e:
             logger.exception("Mongo find failed")
             return {"success": False, "error": str(e)}
-        
+
     def update(self, collection_name, query, update, upsert=False):
         try:
             collection = self.db[collection_name]
             result = collection.update_many(query, update, upsert=upsert)
 
-            return {"success": True, "matched_count": result.matched_count, "modified_count": result.modified_count}
-        
+            return {
+                "success": True,
+                "matched_count": result.matched_count,
+                "modified_count": result.modified_count,
+            }
+
         except PyMongoError as e:
             logger.exception("Mongo update failed")
             return {"success": False, "error": str(e)}

@@ -5,6 +5,7 @@ from insightface.model_zoo import get_model
 
 logger = logging.getLogger(__name__)
 
+
 class ModelManager:
     _detector = None
     _recognizer = None
@@ -30,7 +31,7 @@ class ModelManager:
             if not detector_path or not recognizer_path:
                 raise RuntimeError("Model paths not configured")
 
-            ctx_id =cls._get_execution_context()
+            ctx_id = cls._get_execution_context()
 
             cls._detector = get_model(detector_path)
             cls._recognizer = get_model(recognizer_path)
