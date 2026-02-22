@@ -126,10 +126,10 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
                 timestamp_sec = (frame_count - 1) / fps
 
-                faces, kps = self.detector.detect(frame, input_size=(640, 640))
+                faces, kps = self.detector.detect(frame, input_size=(640, 640)) #faces [x1, y1, x2, y2, score], key facial points [5, 2][[left_eye_x, left_eye_y],[right_eye_x, right_eye_y],[nose_x,nose_y],[left_mouth_x,left_mouth_y],[right_mouth_x,right_mouth_y]]
 
-                img_info = (frame.shape[0], frame.shape[1])
-                img_size = (640, 640)
+                img_info = (frame.shape[0], frame.shape[1]) #height, width
+                img_size = (640, 640) #self.detector's input size
 
                 if faces is None or len(faces) == 0:
                     detections = np.empty((0, 5))
