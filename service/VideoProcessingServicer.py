@@ -5,23 +5,20 @@ import dotenv
 import os
 import logging
 from insightface.utils import face_align
-
-
 import numpy as np
 
 np.float = float
+
+from helpers import ModelManager
+
+import video_processing_pb2
+import video_processing_pb2_grpc
 
 from yolox.tracker.byte_tracker import BYTETracker
 import json
 import argparse
 
 dotenv.load_dotenv()
-
-from helpers import ModelManager
-
-
-import video_processing_pb2
-import video_processing_pb2_grpc
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,14 +55,9 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
         self.detector, self.recognizer = ModelManager.load_models()
 
-        # self._model_lock = Lock()
-
     def ProcessVideo(self, request, context):
 
         start_time = time.time()
-        # temp_dir = tempfile.gettempdir()
-        # local_path = None
-
         try:
             s3Key = request.s3Key
             bucket = request.bucket
@@ -86,7 +78,7 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
             fps = cap.get(cv2.CAP_PROP_FPS)
 
-            # logger.info(f"Video opened successfully: {fileName}, FPS: {fps}")
+            logger.info(f"Video opened successfully: {fileName}, FPS: {fps}")
 
             if fps <= 0:
                 fps = 30
@@ -122,7 +114,7 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                     logger.warning("Empty frame matrix")
                     continue
 
-                # frame=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
                 if not ret or frame is None:
                     break
@@ -134,7 +126,6 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
                 timestamp_sec = (frame_count - 1) / fps
 
-                # with self._model_lock:
                 faces, kps = self.detector.detect(frame, input_size=(640, 640))
 
                 img_info = (frame.shape[0], frame.shape[1])
@@ -210,7 +201,6 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                 mean_vector = mean_vector / np.linalg.norm(mean_vector)
 
                 point = {
-                    # "id": f"{videoId}_{frame_count}_{x1}_{y1}",
                     "vector": mean_vector.tolist(),
                     "payload": {"videoId": videoId, "trackId": track_id},
                 }
@@ -257,7 +247,3 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
             context.set_details(str(e))
 
             return video_processing_pb2.ProcessVideoResponse(result="Processing failed")
-
-        # finally:
-        #     if local_path and os.path.exists(local_path):
-        #         os.remove(local_path)

@@ -6,20 +6,19 @@ import os
 import logging
 import urllib.request
 from insightface.utils import face_align
-
+import time
 import numpy as np
-
-np.float = float
-
 import json
-
-dotenv.load_dotenv()
 
 from helpers import ModelManager
 
-
 import video_processing_pb2
 import video_processing_pb2_grpc
+
+np.float = float
+
+dotenv.load_dotenv()
+
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,6 +46,7 @@ class ImageProcessingServicer(video_processing_pb2_grpc.ImageProcessingServicer)
 
     def ProcessImage(self, request, context):
 
+        start_time = time.time()
         try:
             s3Key = request.s3Key
             bucket = request.bucket
@@ -65,7 +65,7 @@ class ImageProcessingServicer(video_processing_pb2_grpc.ImageProcessingServicer)
             image_np = np.asarray(bytearray(image_bytes), dtype=np.uint8)
             img = cv2.imdecode(image_np, cv2.IMREAD_COLOR)
 
-            # img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
             faces, kps = self.detector.detect(img, input_size=(640, 640))
 
@@ -84,7 +84,6 @@ class ImageProcessingServicer(video_processing_pb2_grpc.ImageProcessingServicer)
                 x2 = min(w, x2)
                 y2 = min(h, y2)
 
-                # with self._model_lock:
                 aimg = face_align.norm_crop(img, landmark=kps[i])
                 vector = self.recognizer.get_feat(aimg)[0]
                 vector = vector / np.linalg.norm(vector)
@@ -106,10 +105,10 @@ class ImageProcessingServicer(video_processing_pb2_grpc.ImageProcessingServicer)
                 logger.info(f"{x1=}, {y1=}, {x2=}, {y2=}**************************")
 
                 for point in points:
-                    logger.info(f"{point.score=}**************************")
                     if point.score < 0.4:
                         continue
 
+                    logger.info(f"{point.score=}**************************")
                     payload = point.payload or {}
 
                     videoId = payload.get("videoId")
