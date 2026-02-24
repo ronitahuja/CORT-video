@@ -130,6 +130,7 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
                 img_info = (frame.shape[0], frame.shape[1]) #height, width
                 img_size = (640, 640) #self.detector's input size
+                online_targets = []
 
                 if faces is None or len(faces) == 0:
                     detections = np.empty((0, 5))
