@@ -4,44 +4,47 @@
 # source: video_processing.proto
 # Protobuf Python Version: 6.31.1
 """Generated protocol buffer code."""
-
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import descriptor_pool as _descriptor_pool
 from google.protobuf import runtime_version as _runtime_version
 from google.protobuf import symbol_database as _symbol_database
 from google.protobuf.internal import builder as _builder
-
 _runtime_version.ValidateProtobufRuntimeVersion(
-    _runtime_version.Domain.PUBLIC, 6, 31, 1, "", "video_processing.proto"
+    _runtime_version.Domain.PUBLIC,
+    6,
+    31,
+    1,
+    '',
+    'video_processing.proto'
 )
 # @@protoc_insertion_point(imports)
 
 _sym_db = _symbol_database.Default()
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
-    b'\n\x16video_processing.proto\x12\x0fvideoProcessing"W\n\x13ProcessVideoRequest\x12\r\n\x05s3Key\x18\x01 \x01(\t\x12\x0e\n\x06\x62ucket\x18\x02 \x01(\t\x12\x10\n\x08\x66ileName\x18\x03 \x01(\t\x12\x0f\n\x07videoId\x18\x04 \x01(\t"&\n\x14ProcessVideoResponse\x12\x0e\n\x06result\x18\x01 \x01(\t"F\n\x13ProcessImageRequest\x12\r\n\x05s3Key\x18\x01 \x01(\t\x12\x0e\n\x06\x62ucket\x18\x02 \x01(\t\x12\x10\n\x08\x66ileName\x18\x03 \x01(\t"K\n\nCoordinate\x12\r\n\x05\x66rame\x18\x01 \x01(\x05\x12\n\n\x02x1\x18\x02 \x01(\x05\x12\n\n\x02y1\x18\x03 \x01(\x05\x12\n\n\x02x2\x18\x04 \x01(\x05\x12\n\n\x02y2\x18\x05 \x01(\x05"m\n\x0cVideoSegment\x12\r\n\x05s3Url\x18\x01 \x01(\t\x12\x11\n\tstartTime\x18\x02 \x01(\x01\x12\x0f\n\x07\x65ndTime\x18\x03 \x01(\x01\x12*\n\x05\x62oxes\x18\x04 \x03(\x0b\x32\x1b.videoProcessing.Coordinate"G\n\x14ProcessImageResponse\x12/\n\x08segments\x18\x01 \x03(\x0b\x32\x1d.videoProcessing.VideoSegment2n\n\x0fVideoProcessing\x12[\n\x0cProcessVideo\x12$.videoProcessing.ProcessVideoRequest\x1a%.videoProcessing.ProcessVideoResponse2n\n\x0fImageProcessing\x12[\n\x0cProcessImage\x12$.videoProcessing.ProcessImageRequest\x1a%.videoProcessing.ProcessImageResponseb\x06proto3'
-)
+
+
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x16video_processing.proto\x12\x0fvideoProcessing\"W\n\x13ProcessVideoRequest\x12\r\n\x05s3Key\x18\x01 \x01(\t\x12\x0e\n\x06\x62ucket\x18\x02 \x01(\t\x12\x10\n\x08\x66ileName\x18\x03 \x01(\t\x12\x0f\n\x07videoId\x18\x04 \x01(\t\"&\n\x14ProcessVideoResponse\x12\x0e\n\x06result\x18\x01 \x01(\t\"F\n\x13ProcessImageRequest\x12\r\n\x05s3Key\x18\x01 \x01(\t\x12\x0e\n\x06\x62ucket\x18\x02 \x01(\t\x12\x10\n\x08\x66ileName\x18\x03 \x01(\t\"K\n\nCoordinate\x12\r\n\x05\x66rame\x18\x01 \x01(\x05\x12\n\n\x02x1\x18\x02 \x01(\x05\x12\n\n\x02y1\x18\x03 \x01(\x05\x12\n\n\x02x2\x18\x04 \x01(\x05\x12\n\n\x02y2\x18\x05 \x01(\x05\"m\n\x0cVideoSegment\x12\r\n\x05s3Url\x18\x01 \x01(\t\x12\x11\n\tstartTime\x18\x02 \x01(\x01\x12\x0f\n\x07\x65ndTime\x18\x03 \x01(\x01\x12*\n\x05\x62oxes\x18\x04 \x03(\x0b\x32\x1b.videoProcessing.Coordinate\"G\n\x14ProcessImageResponse\x12/\n\x08segments\x18\x01 \x03(\x0b\x32\x1d.videoProcessing.VideoSegment2n\n\x0fVideoProcessing\x12[\n\x0cProcessVideo\x12$.videoProcessing.ProcessVideoRequest\x1a%.videoProcessing.ProcessVideoResponse2n\n\x0fImageProcessing\x12[\n\x0cProcessImage\x12$.videoProcessing.ProcessImageRequest\x1a%.videoProcessing.ProcessImageResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
-_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, "video_processing_pb2", _globals)
+_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'video_processing_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
-    DESCRIPTOR._loaded_options = None
-    _globals["_PROCESSVIDEOREQUEST"]._serialized_start = 43
-    _globals["_PROCESSVIDEOREQUEST"]._serialized_end = 130
-    _globals["_PROCESSVIDEORESPONSE"]._serialized_start = 132
-    _globals["_PROCESSVIDEORESPONSE"]._serialized_end = 170
-    _globals["_PROCESSIMAGEREQUEST"]._serialized_start = 172
-    _globals["_PROCESSIMAGEREQUEST"]._serialized_end = 242
-    _globals["_COORDINATE"]._serialized_start = 244
-    _globals["_COORDINATE"]._serialized_end = 319
-    _globals["_VIDEOSEGMENT"]._serialized_start = 321
-    _globals["_VIDEOSEGMENT"]._serialized_end = 430
-    _globals["_PROCESSIMAGERESPONSE"]._serialized_start = 432
-    _globals["_PROCESSIMAGERESPONSE"]._serialized_end = 503
-    _globals["_VIDEOPROCESSING"]._serialized_start = 505
-    _globals["_VIDEOPROCESSING"]._serialized_end = 615
-    _globals["_IMAGEPROCESSING"]._serialized_start = 617
-    _globals["_IMAGEPROCESSING"]._serialized_end = 727
+  DESCRIPTOR._loaded_options = None
+  _globals['_PROCESSVIDEOREQUEST']._serialized_start=43
+  _globals['_PROCESSVIDEOREQUEST']._serialized_end=130
+  _globals['_PROCESSVIDEORESPONSE']._serialized_start=132
+  _globals['_PROCESSVIDEORESPONSE']._serialized_end=170
+  _globals['_PROCESSIMAGEREQUEST']._serialized_start=172
+  _globals['_PROCESSIMAGEREQUEST']._serialized_end=242
+  _globals['_COORDINATE']._serialized_start=244
+  _globals['_COORDINATE']._serialized_end=319
+  _globals['_VIDEOSEGMENT']._serialized_start=321
+  _globals['_VIDEOSEGMENT']._serialized_end=430
+  _globals['_PROCESSIMAGERESPONSE']._serialized_start=432
+  _globals['_PROCESSIMAGERESPONSE']._serialized_end=503
+  _globals['_VIDEOPROCESSING']._serialized_start=505
+  _globals['_VIDEOPROCESSING']._serialized_end=615
+  _globals['_IMAGEPROCESSING']._serialized_start=617
+  _globals['_IMAGEPROCESSING']._serialized_end=727
 # @@protoc_insertion_point(module_scope)
