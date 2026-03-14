@@ -5,6 +5,7 @@ import time
 os.chdir("/content/CORT-video")
 
 # 1. Install dependencies
+os.system("apt-get install -y libcublas-12-0 2>/dev/null")
 os.system("uv pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121")
 os.system("sed -i '/pywin32/d;/onnx-simplifier/d;/onnxruntime/d' requirements.txt")
 os.system("uv pip install 'grpcio>=1.76.0,<1.78.0' 'grpcio-tools>=1.76.0,<1.78.0' --no-build-isolation")
