@@ -102,8 +102,7 @@ class ImageProcessingServicer(video_processing_pb2_grpc.ImageProcessingServicer)
                 if not points:
                     continue
 
-                logger.info(f"{x1=}, {y1=}, {x2=}, {y2=}**************************")
-
+                logger.info(f"Similar faces found: {points} for face {i} coordinates: {(x1, y1, x2, y2)}")
                 for point in points:
                     if point.score < 0.4:
                         continue
