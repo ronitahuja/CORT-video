@@ -39,7 +39,6 @@ with open("/content/CORT-video/.env", "w") as f:
 import torch
 print("CUDA available:", torch.cuda.is_available())
 
-
 # 4. Install and connect tailscale
 subprocess.run("curl -fsSL https://tailscale.com/install.sh | sh", shell=True, check=True)
 
