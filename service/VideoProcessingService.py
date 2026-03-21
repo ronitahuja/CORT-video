@@ -1,4 +1,4 @@
-import grpc
+from fastapi import APIRouter, HTTPException, status
 import cv2
 import time
 import dotenv
@@ -10,9 +10,7 @@ import numpy as np
 np.float = float
 
 from helpers import ModelManager
-
-import video_processing_pb2
-import video_processing_pb2_grpc
+from models import ProcessVideoRequest, ProcessVideoResponse
 
 from yolox.tracker.byte_tracker import BYTETracker
 import json
@@ -25,39 +23,41 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONSTANTS_PATH = os.path.join(PROJECT_ROOT, "constants.json")
 
 
-class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer):
+def create_router(mongo_helper, qdrant_helper, s3_helper):
+    router = APIRouter()
+    
+    _BATCH_SIZE = 128
 
-    def __init__(self, mongo_helper, qdrant_helper, s3_helper):
-        self.mongo_helper = mongo_helper
-        self.qdrant_helper = qdrant_helper
-        self.s3_helper = s3_helper
+    with open(CONSTANTS_PATH) as f:
+        constants = json.load(f)
 
-        self._BATCH_SIZE = 128
+    face_embeddings_collection = constants["qdrant_collections"]["face_embeddings"]
+    track_collections = constants["mongo_collections"]["tracks"]
 
-        with open(CONSTANTS_PATH) as f:
-            constants = json.load(f)
+    tracker_args = argparse.Namespace(
+        track_thresh=0.5,  # Detection confidence threshold for tracking
+        match_thresh=0.8,  # IOU threshold for matching detections to existing tracks
+        track_buffer=30,  # Number of frames to keep "lost" tracks before deleting them
+        aspect_ratio_thresh=3.0,  # Aspect ratio threshold for filtering detections
+        min_box_area=1.0,
+        mot20=False,
+    )
 
-        self.job_collection = constants["mongo_collections"]["jobs"]
-        self.face_embeddings_collection = constants["qdrant_collections"][
-            "face_embeddings"
-        ]
-        self.video_collections = constants["mongo_collections"]["videos"]
-        self.track_collections = constants["mongo_collections"]["tracks"]
+    detector, recognizer = ModelManager.load_models()
 
-        self.tracker_args = argparse.Namespace(
-            track_thresh=0.5,  # Detection confidence threshold for tracking
-            match_thresh=0.8,  # IOU threshold for matching detections to existing tracks
-            track_buffer=30,  # Number of frames to keep "lost" tracks before deleting them
-            aspect_ratio_thresh=3.0,  # Aspect ratio threshold for filtering detections
-            min_box_area=1.0,
-            mot20=False,
-        )
-
-        self.detector, self.recognizer = ModelManager.load_models()
-
-    def ProcessVideo(self, request, context):
-
+    @router.post("/process-video", response_model=ProcessVideoResponse)
+    async def process_video(request: ProcessVideoRequest):
+        """
+        Process a video to detect and track faces, storing embeddings for future matching.
+        
+        Args:
+            request: ProcessVideoRequest containing s3Key, bucket, fileName, and videoId
+            
+        Returns:
+            ProcessVideoResponse with processing result
+        """
         start_time = time.time()
+
         try:
             s3Key = request.s3Key
             bucket = request.bucket
@@ -65,16 +65,22 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
             videoId = request.videoId
 
             if not bucket or not s3Key:
-                raise ValueError("Invalid request: bucket or s3Key missing")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid request: bucket and s3Key are required"
+                )
 
-            presigned_url = self.s3_helper.get_presigned_url(
-                bucket, s3Key, expires_in=3600
+            presigned_url = s3_helper.get_presigned_url(
+                bucket, s3Key, expires_in=3600 # 1 hour expiration for processing
             )
 
             cap = cv2.VideoCapture(presigned_url)
 
             if not cap.isOpened():
-                raise RuntimeError("Failed to open video stream")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to open video stream"
+                )
 
             fps = cap.get(cv2.CAP_PROP_FPS)
 
@@ -87,19 +93,13 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
             points_to_upsert = []
 
-            tracker = BYTETracker(args=self.tracker_args, frame_rate=fps)
+            tracker = BYTETracker(args=tracker_args, frame_rate=fps)
 
             track_times = {}
             track_vectors = {}
             track_boxes = {}
-            track_frame_counts = {}
 
             while True:
-
-                if not context.is_active():
-                    logger.warning("Client cancelled request")
-                    break
-
                 ret, frame = cap.read()
 
                 if not ret:
@@ -116,7 +116,7 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
                 frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-                if not ret or frame is None:
+                if frame is None:
                     break
 
                 if frame.size == 0:
@@ -126,10 +126,10 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
 
                 timestamp_sec = (frame_count - 1) / fps
 
-                faces, kps = self.detector.detect(frame, input_size=(640, 640)) #faces [x1, y1, x2, y2, score], key facial points [5, 2][[left_eye_x, left_eye_y],[right_eye_x, right_eye_y],[nose_x,nose_y],[left_mouth_x,left_mouth_y],[right_mouth_x,right_mouth_y]]
+                faces, kps = detector.detect(frame, input_size=(640, 640))
 
-                img_info = (frame.shape[0], frame.shape[1]) #height, width
-                img_size = (640, 640) #self.detector's input size
+                img_info = (frame.shape[0], frame.shape[1])
+                img_size = (640, 640)
                 online_targets = []
 
                 if faces is None or len(faces) == 0:
@@ -151,15 +151,10 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                     x1, y1, x2, y2 = map(int, target.tlbr)
                     track_id = target.track_id
 
-                    if track_id not in track_frame_counts:
-                        track_frame_counts[track_id] = 0
-
-                    track_frame_counts[track_id] += 1
-
                     if track_id not in track_boxes:
                         track_boxes[track_id] = []
                     track_boxes[track_id].append(
-                        [track_frame_counts[track_id], x1, y1, x2, y2]
+                        [frame_count, x1, y1, x2, y2]
                     )
 
                     if track_id not in track_times:
@@ -173,6 +168,7 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                     best_idx = None
                     best_iou = -1
 
+                    # Find the face in detections that corresponds to this track
                     for i, det in enumerate(detections):
                         cx = (det[0] + det[2]) / 2
                         cy = (det[1] + det[3]) / 2
@@ -183,11 +179,11 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                             best_iou = dist
                             best_idx = i
 
-                    if best_idx is None:
+                    if best_idx is None or best_idx>= len(kps):
                         continue
 
                     aimg = face_align.norm_crop(frame, landmark=kps[best_idx])
-                    vector = self.recognizer.get_feat(aimg)[0]
+                    vector = recognizer.get_feat(aimg)[0]
 
                     if track_id not in track_vectors:
                         track_vectors[track_id] = []
@@ -197,9 +193,23 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
             for track_id, vectors in track_vectors.items():
                 if not vectors:
                     continue
+                vectors = np.array(vectors)  
+                centroid = np.mean(vectors, axis=0)
 
-                mean_vector = np.mean(vectors, axis=0)
-                mean_vector = mean_vector / np.linalg.norm(mean_vector)
+                distances = np.linalg.norm(vectors - centroid, axis=1)
+                threshold = np.mean(distances) + np.std(distances)
+                clean_vectors = vectors[distances < threshold]
+
+                if len(clean_vectors) == 0:
+                    clean_vectors = vectors
+
+                mean_vector = np.mean(clean_vectors, axis=0)
+                norm = np.linalg.norm(mean_vector)
+                if norm == 0:
+                    logger.warning(f"Zero vector for track {track_id}, skipping")
+                    continue
+
+                mean_vector = mean_vector / norm
 
                 point = {
                     "vector": mean_vector.tolist(),
@@ -207,8 +217,8 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                 }
 
                 points_to_upsert.append(point)
-                self.mongo_helper.update(
-                    collection_name=self.track_collections,
+                mongo_helper.update(
+                    collection_name=track_collections,
                     query={"_id": videoId + "_" + str(track_id)},
                     update={
                         "$set": {
@@ -223,28 +233,33 @@ class VideoProcessingServicer(video_processing_pb2_grpc.VideoProcessingServicer)
                     upsert=True,
                 )
 
-                if len(points_to_upsert) >= self._BATCH_SIZE:
-                    self.qdrant_helper.upsert(
-                        self.face_embeddings_collection, points_to_upsert
+                if len(points_to_upsert) >= _BATCH_SIZE:
+                    qdrant_helper.upsert(
+                        face_embeddings_collection, points_to_upsert
                     )
                     points_to_upsert.clear()
 
-            self.qdrant_helper.upsert(self.face_embeddings_collection, points_to_upsert)
+            qdrant_helper.upsert(face_embeddings_collection, points_to_upsert)
 
-            cap.release()
             total_time = time.time() - start_time
             logger.info(
                 f"Video processed: frames={frame_count}, execution_time_sec={round(total_time, 3)}"
             )
 
-            return video_processing_pb2.ProcessVideoResponse(
+            return ProcessVideoResponse(
                 result="Video processed successfully"
             )
 
+        except HTTPException:
+            raise
         except Exception as e:
             logger.exception("Video processing failed")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Video processing failed: {str(e)}"
+            )
+        finally:
+            cap.release()
 
-            context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(str(e))
 
-            return video_processing_pb2.ProcessVideoResponse(result="Processing failed")
+    return router

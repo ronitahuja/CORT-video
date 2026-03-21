@@ -8,7 +8,6 @@ from insightface.model_zoo import get_model
 
 logger = logging.getLogger(__name__)
 
-
 class ModelManager:
     _detector = None
     _recognizer = None

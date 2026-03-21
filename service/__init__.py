@@ -1,2 +1,4 @@
-from .ImageProcessingServicer import ImageProcessingServicer
-from .VideoProcessingServicer import VideoProcessingServicer
+from . import ImageProcessingService
+from . import VideoProcessingService
+
+__all__ = ["ImageProcessingService", "VideoProcessingService"]
