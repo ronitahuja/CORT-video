@@ -50,9 +50,9 @@ class VideoSegment(BaseModel):
 
 class ProcessImageRequest(BaseModel):
     """Request to process an image for face recognition"""
-    s3Key: str = Field(..., min_length=1, max_length=1024, description="S3 object key", alias="s3_key")
+    s3Key: str = Field(..., min_length=1, max_length=1024, description="S3 object key")
     bucket: str = Field(..., min_length=1, max_length=255, description="S3 bucket name")
-    fileName: str = Field(..., min_length=1, max_length=255, description="Original filename", alias="file_name")
+    fileName: str = Field(..., min_length=1, max_length=255, description="Original filename")
 
     @field_validator('s3Key', 'bucket', 'fileName')
     @classmethod
@@ -63,7 +63,7 @@ class ProcessImageRequest(BaseModel):
 
     @field_validator('s3Key')
     @classmethod
-    def validate_s3_key(cls, v):
+    def validate_s3Key(cls, v):
         # Basic S3 key validation
         if v.startswith('/') or v.endswith('/'):
             raise ValueError('s3Key should not start or end with /')
@@ -83,9 +83,9 @@ class ProcessImageRequest(BaseModel):
         populate_by_name = True  # Allow both snake_case and camelCase
         json_schema_extra = {
             "example": {
-                "s3_key": "images/person.jpg",
+                "s3Key": "images/person.jpg",
                 "bucket": "my-bucket",
-                "file_name": "person.jpg"
+                "fileName": "person.jpg"
             }
         }
 
@@ -129,7 +129,7 @@ class ProcessVideoRequest(BaseModel):
 
     @field_validator('s3Key')
     @classmethod
-    def validate_s3_key(cls, v):
+    def validate_s3Key(cls, v):
         if v.startswith('/') or v.endswith('/'):
             raise ValueError('s3Key should not start or end with /')
         if '//' in v:
@@ -155,10 +155,10 @@ class ProcessVideoRequest(BaseModel):
         populate_by_name = True  # Allow both snake_case and camelCase
         json_schema_extra = {
             "example": {
-                "s3_key": "videos/meeting.mp4",
+                "s3Key": "videos/meeting.mp4",
                 "bucket": "my-bucket",
-                "file_name": "meeting.mp4",
-                "video_id": "video-123-abc"
+                "fileName": "meeting.mp4",
+                "videoId": "video-123-abc"
             }
         }
 

@@ -139,6 +139,12 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
                     for face in faces:
                         x1, y1, x2, y2, score = face[:5]
+                        h, w = frame.shape[:2]
+                        # check and change this if required
+                        x1 = max(0, x1)
+                        y1 = max(0, y1)
+                        x2 = min(w, x2)
+                        y2 = min(h, y2)
                         detections.append([x1, y1, x2, y2, score])
 
                     detections = np.array(detections)
@@ -151,11 +157,12 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     x1, y1, x2, y2 = map(int, target.tlbr)
                     track_id = target.track_id
 
-                    if track_id not in track_boxes:
-                        track_boxes[track_id] = []
-                    track_boxes[track_id].append(
-                        [frame_count, x1, y1, x2, y2]
-                    )
+
+                    # if track_id not in track_boxes:
+                    #     track_boxes[track_id] = []
+                    # track_boxes[track_id].append(
+                    #     [frame_count, x1, y1, x2, y2]
+                    # )
 
                     if track_id not in track_times:
                         track_times[track_id] = {
@@ -181,6 +188,12 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
                     if best_idx is None or best_idx>= len(kps):
                         continue
+
+                    dx1, dy1, dx2, dy2 = map(int, detections[best_idx][:4])
+
+                    if track_id not in track_boxes:
+                        track_boxes[track_id] = []
+                    track_boxes[track_id].append([frame_count, dx1, dy1, dx2, dy2])
 
                     aimg = face_align.norm_crop(frame, landmark=kps[best_idx])
                     vector = recognizer.get_feat(aimg)[0]

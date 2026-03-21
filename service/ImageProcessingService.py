@@ -250,8 +250,6 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     if not points or len(points) == 0:
                         logger.debug(f"No similar faces found for face {i}")
                         continue
-
-                    logger.info(f"Found {len(points)} similar faces for face {i} at ({x1},{y1},{x2},{y2})")
                     
                     # Process each matching point
                     for point in points:
