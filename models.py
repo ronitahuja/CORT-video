@@ -33,7 +33,7 @@ class VideoSegment(BaseModel):
     endTime: float = Field(..., ge=0, description="End time in seconds")
     boxes: List[Coordinate] = Field(default=[], description="Face bounding boxes")
     fps: Optional[float] = Field(None, ge=0, description="Frames per second of the video segment")
-    frameWifth: Optional[int] = Field(None, ge=0, description="Width of video frames")
+    frameWidth: Optional[int] = Field(None, ge=0, description="Width of video frames")
     frameHeight: Optional[int] = Field(None, ge=0, description="Height of video frames")
 
     @field_validator('endTime')

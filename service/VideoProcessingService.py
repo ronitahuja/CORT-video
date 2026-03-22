@@ -15,6 +15,7 @@ from models import ProcessVideoRequest, ProcessVideoResponse
 from yolox.tracker.byte_tracker import BYTETracker
 import json
 import argparse
+from bson import ObjectId
 
 dotenv.load_dotenv()
 
@@ -32,7 +33,8 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
         constants = json.load(f)
 
     face_embeddings_collection = constants["qdrant_collections"]["face_embeddings"]
-    track_collections = constants["mongo_collections"]["tracks"]
+    track_collection = constants["mongo_collections"]["tracks"]
+    videos_collection = constants["mongo_collections"]["videos"]
 
     tracker_args = argparse.Namespace(
         track_thresh=0.5,  # Detection confidence threshold for tracking
@@ -88,6 +90,18 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
             if fps <= 0:
                 fps = 30
+
+            mongo_helper.update(
+                    collection_name=videos_collection,
+                    query={"_id": ObjectId(videoId)},
+                    update={
+                        "$set": {
+                            "fps": fps,
+                            "frameWidth": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+                            "frameHeight": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                        }
+                    }
+                )
 
             frame_count = 0
 
@@ -234,7 +248,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
                 points_to_upsert.append(point)
                 mongo_helper.update(
-                    collection_name=track_collections,
+                    collection_name=track_collection,
                     query={"_id": videoId + "_" + str(track_id)},
                     update={
                         "$set": {
@@ -242,10 +256,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                             "startTime": track_times[track_id]["start"],
                             "endTime": track_times[track_id]["end"],
                             "trackId": track_id,
-                            "coordinates": track_boxes[track_id],
-                            "fps": fps,
-                            "frameWidth": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
-                            "frameHeight": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+                            "coordinates": track_boxes[track_id]
                         }
                     },
                     upsert=True,

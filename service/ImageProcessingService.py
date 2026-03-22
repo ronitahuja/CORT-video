@@ -359,7 +359,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                                     endTime=float(track_doc.get("endTime", 0)),
                                     boxes=boxes_data,
                                     fps=float(video_data_doc.get("fps", 0)),
-                                    frameWifth=int(video_data_doc.get("frameWidth", 0)),   
+                                    frameWidth=int(video_data_doc.get("frameWidth", 0)),   
                                     frameHeight=int(video_data_doc.get("frameHeight", 0)),
                                 )
                             )
