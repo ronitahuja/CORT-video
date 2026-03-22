@@ -11,6 +11,8 @@ import time
 import numpy as np
 import json
 
+from qdrant_client.models import Filter, FieldCondition, Range
+
 from helpers import ModelManager
 from models import ProcessImageRequest, ProcessImageResponse, VideoSegment, Coordinate
 
@@ -26,7 +28,7 @@ MIN_IMAGE_DIMENSION = 20  # Minimum image dimension in pixels
 MIN_FACE_SIZE = 20  # Minimum face size in pixels
 SIMILARITY_THRESHOLD = 0.4
 MAX_SEARCH_RESULTS = 200
-
+FRAME_BELONG_TO_TRACK_CONFIDENCE = 0.7
 
 def create_router(mongo_helper, qdrant_helper, s3_helper):
     """
@@ -230,10 +232,18 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     
                     vector = vector / norm
 
-                    # Search for similar faces
+                    score_filter = Filter(
+                        must=[
+                            FieldCondition(
+                                key="trackScore",       
+                                range=Range(gt=FRAME_BELONG_TO_TRACK_CONFIDENCE)  
+                            )
+                        ]
+                    )
                     response = qdrant_helper.search(
                         collection_name=face_embeddings_collection,
                         query_vector=vector,
+                        query_filter=score_filter,
                         top_k=MAX_SEARCH_RESULTS,
                     )
 
@@ -348,6 +358,9 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                                     startTime=float(track_doc.get("startTime", 0)),
                                     endTime=float(track_doc.get("endTime", 0)),
                                     boxes=boxes_data,
+                                    fps=float(video_data_doc.get("fps", 0)),
+                                    frameWifth=int(video_data_doc.get("frameWidth", 0)),   
+                                    frameHeight=int(video_data_doc.get("frameHeight", 0)),
                                 )
                             )
                             

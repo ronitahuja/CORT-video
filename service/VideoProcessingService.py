@@ -98,6 +98,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
             track_times = {}
             track_vectors = {}
             track_boxes = {}
+            track_to_score = {}
 
             while True:
                 ret, frame = cap.read()
@@ -156,7 +157,9 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                 for target in online_targets:
                     x1, y1, x2, y2 = map(int, target.tlbr)
                     track_id = target.track_id
+                    track_score = target.score
 
+                    track_to_score[track_id] = max(track_to_score.get(track_id, 0), track_score)
 
                     # if track_id not in track_boxes:
                     #     track_boxes[track_id] = []
@@ -226,7 +229,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
                 point = {
                     "vector": mean_vector.tolist(),
-                    "payload": {"videoId": videoId, "trackId": track_id},
+                    "payload": {"videoId": videoId, "trackId": track_id, "trackScore": float(track_to_score.get(track_id, 0))},
                 }
 
                 points_to_upsert.append(point)
@@ -241,6 +244,8 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                             "trackId": track_id,
                             "coordinates": track_boxes[track_id],
                             "fps": fps,
+                            "frameWidth": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+                            "frameHeight": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
                         }
                     },
                     upsert=True,

@@ -35,6 +35,8 @@ class QdrantHelper:
 
             logger.info(f"Qdrant client initialized successfully (vector_size={self._VECTOR_SIZE})")
 
+            self._setup_payload_indexes()
+
         except ValueError as e:
             logger.error(f"Configuration error: {str(e)}")
             raise
@@ -64,6 +66,21 @@ class QdrantHelper:
         np_vector = np.array(vector, dtype=np.float32)
         if np.any(np.isnan(np_vector)) or np.any(np.isinf(np_vector)):
             raise ValueError("Vector contains NaN or Inf values")
+
+    def _setup_payload_indexes(self):
+        """Create payload indexes required for filtering"""
+        collection_name = "face_embeddings"
+
+        if not self._client.collection_exists(collection_name):
+            logger.warning(f"Collection '{collection_name}' does not exist yet, skipping index setup")
+            return
+
+        self._client.create_payload_index(
+            collection_name=collection_name,
+            field_name="trackScore",
+            field_schema=models.PayloadSchemaType.FLOAT,
+        )
+        logger.info("Payload index ensured for trackScore")
 
     def _ensure_collection(self, collection_name):
         """
