@@ -28,7 +28,7 @@ MIN_IMAGE_DIMENSION = 20  # Minimum image dimension in pixels
 MIN_FACE_SIZE = 20  # Minimum face size in pixels
 SIMILARITY_THRESHOLD = 0.4
 MAX_SEARCH_RESULTS = 200
-FRAME_BELONG_TO_TRACK_CONFIDENCE = 0.7
+FRAME_BELONG_TO_TRACK_CONFIDENCE = 0.0
 
 def create_router(mongo_helper, qdrant_helper, s3_helper):
     """
