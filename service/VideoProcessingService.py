@@ -38,8 +38,8 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
     tracker_args = argparse.Namespace(
         track_thresh=0.5,  # Detection confidence threshold for tracking
-        match_thresh=0.8,  # IOU threshold for matching detections to existing tracks
-        track_buffer=30,  # Number of frames to keep "lost" tracks before deleting them
+        match_thresh=0.9,  # IOU threshold for matching detections to existing tracks
+        track_buffer=240,  # Number of frames to keep "lost" tracks before deleting them
         aspect_ratio_thresh=3.0,  # Aspect ratio threshold for filtering detections
         min_box_area=1.0,
         mot20=False,
@@ -88,7 +88,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
             logger.info(f"Video opened successfully: {fileName}, FPS: {fps}")
 
-            if fps <= 0:
+            if fps <= 5 or fps > 120 or np.isnan(fps):
                 fps = 30
 
             mongo_helper.update(
@@ -221,6 +221,12 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     track_vectors[track_id].append(vector)
 
             for track_id, vectors in track_vectors.items():
+                duration = track_times[track_id]["end"] - track_times[track_id]["start"]
+                
+                if duration < 0.5:
+                    logger.info(f"Skipping short track {track_id}: {duration}s")
+                    continue
+                
                 if not vectors:
                     continue
                 vectors = np.array(vectors)  

@@ -363,7 +363,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                                     frameHeight=int(video_data_doc.get("frameHeight", 0)),
                                 )
                             )
-                            
+                                                        
                         except Exception as e:
                             logger.exception(f"Error processing point: {str(e)}")
                             continue
@@ -373,6 +373,32 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                 except Exception as e:
                     logger.exception(f"Error processing face {i}: {str(e)}")
                     continue
+            final_output = []
+            
+            for seg in segments:
+                vid_id = str(seg.s3Url.split('?')[0])
+                
+                # Check if we can merge this with an existing segment in our final list
+                merged = False
+                for existing in final_output:
+                    existing_vid_id = str(existing.s3Url.split('?')[0])
+                    
+                    if vid_id == existing_vid_id:
+                        # Calculate gap between them
+                        gap = max(seg.startTime, existing.startTime) - min(seg.endTime, existing.endTime)
+                        
+                        if gap < 10: # Merge if gap is less than 10 seconds
+                            existing.startTime = min(existing.startTime, seg.startTime)
+                            existing.endTime = max(existing.endTime, seg.endTime)
+                            existing.boxes.extend(seg.boxes)
+                            merged = True
+                            break
+                
+                if not merged:
+                    final_output.append(seg)
+
+            for seg in final_output:
+                seg.boxes.sort(key=lambda x: x.frame)
 
             total_time = time.time() - start_time
             logger.info(
@@ -383,7 +409,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                 f"time={round(total_time, 3)}s"
             )
             
-            return ProcessImageResponse(segments=segments)
+            return ProcessImageResponse(segments=final_output)
 
         except HTTPException:
             raise
