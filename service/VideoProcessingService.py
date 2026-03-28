@@ -144,16 +144,14 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                 orig_h, orig_w = frame.shape[:2]
                 faces, kps = detector.detect(frame, input_size=(640, 640))
 
-                img_info = (orig_h, orig_w)
+                # InsightFace already returns coords in original frame space.
+                # Pass img_info=(640,640)=img_size so scale=1 inside BYTETracker
+                # → bboxes /= 1.0 (no-op, no in-place mutation of our array)
+                # → target.tlbr returns original-space coords directly.
+                img_info = (640, 640)
                 img_size = (640, 640)
                 online_targets = []
-                det_kps = []  # Paired keypoints for each detection
-
-                # BYTETracker internally does: bboxes /= scale (line 175 of byte_tracker.py)
-                # where scale = min(640/orig_h, 640/orig_w)
-                # So it expects detections in 640-space. InsightFace returns original-space.
-                # We must scale DOWN to 640-space before passing to tracker.
-                scale = min(img_size[0] / float(orig_h), img_size[1] / float(orig_w))
+                det_kps = []  # Keypoints paired with each detection
 
                 if faces is None or len(faces) == 0:
                     detections = np.empty((0, 5))
@@ -163,15 +161,14 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     for i, face in enumerate(faces):
                         x1, y1, x2, y2, score = face[:5]
 
-                        # Clip to frame boundary (InsightFace returns original-space coords)
+                        # Clip to original frame boundaries
                         x1 = max(0, min(orig_w, x1))
                         y1 = max(0, min(orig_h, y1))
                         x2 = max(0, min(orig_w, x2))
                         y2 = max(0, min(orig_h, y2))
 
-                        # Scale DOWN to 640-space so tracker's internal /= scale gives back original
-                        detections.append([x1 * scale, y1 * scale, x2 * scale, y2 * scale, score])
-                        det_kps.append(kps[i])  # kps are already in original space
+                        detections.append([x1, y1, x2, y2, score])  # original space
+                        det_kps.append(kps[i])
 
                     detections = np.array(detections)
 
@@ -180,8 +177,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     )
 
                 for target in online_targets:
-                    # We passed coords * scale to tracker, tracker does /= scale internally
-                    # → target.tlbr is back in original frame space. Use directly.
+                    # target.tlbr is in original frame space (img_info=img_size → scale=1)
                     tlbr = target.tlbr
                     x1 = int(tlbr[0])
                     y1 = int(tlbr[1])
@@ -191,12 +187,6 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     track_score = target.score
 
                     track_to_score[track_id] = max(track_to_score.get(track_id, 0), track_score)
-
-                    # if track_id not in track_boxes:
-                    #     track_boxes[track_id] = []
-                    # track_boxes[track_id].append(
-                    #     [frame_count, x1, y1, x2, y2]
-                    # )
 
                     if track_id not in track_times:
                         track_times[track_id] = {
@@ -209,11 +199,10 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     best_idx = None
                     best_dist = float('inf')
 
-                    # Find the face detection closest to this track (both in original space)
+                    # Find the closest detection to this track — both in original space
                     for i, det in enumerate(detections):
-                        # det is in 640-space, scale up to original for comparison
-                        cx = (det[0] + det[2]) / 2 / scale
-                        cy = (det[1] + det[3]) / 2 / scale
+                        cx = (det[0] + det[2]) / 2
+                        cy = (det[1] + det[3]) / 2
                         tx = (x1 + x2) / 2
                         ty = (y1 + y2) / 2
                         dist = abs(cx - tx) + abs(cy - ty)
@@ -224,11 +213,11 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     if best_idx is None or best_idx >= len(det_kps):
                         continue
 
-                    # Store boxes in original frame space (scale det coords back up)
-                    dx1 = int(detections[best_idx][0] / scale)
-                    dy1 = int(detections[best_idx][1] / scale)
-                    dx2 = int(detections[best_idx][2] / scale)
-                    dy2 = int(detections[best_idx][3] / scale)
+                    # Store box in original frame space — used by frontend to render overlay
+                    dx1 = int(detections[best_idx][0])
+                    dy1 = int(detections[best_idx][1])
+                    dx2 = int(detections[best_idx][2])
+                    dy2 = int(detections[best_idx][3])
 
                     if track_id not in track_boxes:
                         track_boxes[track_id] = []
