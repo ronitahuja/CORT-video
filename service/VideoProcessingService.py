@@ -141,26 +141,37 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
 
                 timestamp_sec = (frame_count - 1) / fps
 
+                orig_h, orig_w = frame.shape[:2]
                 faces, kps = detector.detect(frame, input_size=(640, 640))
 
-                img_info = (frame.shape[0], frame.shape[1])
+                img_info = (orig_h, orig_w)
                 img_size = (640, 640)
                 online_targets = []
+                det_kps = []  # Paired keypoints for each detection
+
+                # BYTETracker internally does: bboxes /= scale (line 175 of byte_tracker.py)
+                # where scale = min(640/orig_h, 640/orig_w)
+                # So it expects detections in 640-space. InsightFace returns original-space.
+                # We must scale DOWN to 640-space before passing to tracker.
+                scale = min(img_size[0] / float(orig_h), img_size[1] / float(orig_w))
 
                 if faces is None or len(faces) == 0:
                     detections = np.empty((0, 5))
                 else:
                     detections = []
 
-                    for face in faces:
+                    for i, face in enumerate(faces):
                         x1, y1, x2, y2, score = face[:5]
-                        h, w = frame.shape[:2]
-                        # check and change this if required
-                        x1 = max(0, x1)
-                        y1 = max(0, y1)
-                        x2 = min(w, x2)
-                        y2 = min(h, y2)
-                        detections.append([x1, y1, x2, y2, score])
+
+                        # Clip to frame boundary (InsightFace returns original-space coords)
+                        x1 = max(0, min(orig_w, x1))
+                        y1 = max(0, min(orig_h, y1))
+                        x2 = max(0, min(orig_w, x2))
+                        y2 = max(0, min(orig_h, y2))
+
+                        # Scale DOWN to 640-space so tracker's internal /= scale gives back original
+                        detections.append([x1 * scale, y1 * scale, x2 * scale, y2 * scale, score])
+                        det_kps.append(kps[i])  # kps are already in original space
 
                     detections = np.array(detections)
 
@@ -169,7 +180,13 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     )
 
                 for target in online_targets:
-                    x1, y1, x2, y2 = map(int, target.tlbr)
+                    # We passed coords * scale to tracker, tracker does /= scale internally
+                    # → target.tlbr is back in original frame space. Use directly.
+                    tlbr = target.tlbr
+                    x1 = int(tlbr[0])
+                    y1 = int(tlbr[1])
+                    x2 = int(tlbr[2])
+                    y2 = int(tlbr[3])
                     track_id = target.track_id
                     track_score = target.score
 
@@ -190,29 +207,35 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                         track_times[track_id]["end"] = timestamp_sec
 
                     best_idx = None
-                    best_iou = -1
+                    best_dist = float('inf')
 
-                    # Find the face in detections that corresponds to this track
+                    # Find the face detection closest to this track (both in original space)
                     for i, det in enumerate(detections):
-                        cx = (det[0] + det[2]) / 2
-                        cy = (det[1] + det[3]) / 2
+                        # det is in 640-space, scale up to original for comparison
+                        cx = (det[0] + det[2]) / 2 / scale
+                        cy = (det[1] + det[3]) / 2 / scale
                         tx = (x1 + x2) / 2
                         ty = (y1 + y2) / 2
                         dist = abs(cx - tx) + abs(cy - ty)
-                        if best_idx is None or dist < best_iou:
-                            best_iou = dist
+                        if dist < best_dist:
+                            best_dist = dist
                             best_idx = i
 
-                    if best_idx is None or best_idx>= len(kps):
+                    if best_idx is None or best_idx >= len(det_kps):
                         continue
 
-                    dx1, dy1, dx2, dy2 = map(int, detections[best_idx][:4])
+                    # Store boxes in original frame space (scale det coords back up)
+                    dx1 = int(detections[best_idx][0] / scale)
+                    dy1 = int(detections[best_idx][1] / scale)
+                    dx2 = int(detections[best_idx][2] / scale)
+                    dy2 = int(detections[best_idx][3] / scale)
 
                     if track_id not in track_boxes:
                         track_boxes[track_id] = []
                     track_boxes[track_id].append([frame_count, dx1, dy1, dx2, dy2])
 
-                    aimg = face_align.norm_crop(frame, landmark=kps[best_idx])
+                    # Use original-space keypoints for accurate face alignment
+                    aimg = face_align.norm_crop(frame, landmark=det_kps[best_idx])
                     vector = recognizer.get_feat(aimg)[0]
 
                     if track_id not in track_vectors:
