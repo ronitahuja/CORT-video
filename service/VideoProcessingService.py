@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONSTANTS_PATH = os.path.join(PROJECT_ROOT, "constants.json")
 
+SKIP_TRACK_DURATION = 0.5
 
 def create_router(mongo_helper, qdrant_helper, s3_helper):
     router = APIRouter()
@@ -148,8 +149,8 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                 # Pass img_info=(640,640)=img_size so scale=1 inside BYTETracker
                 # → bboxes /= 1.0 (no-op, no in-place mutation of our array)
                 # → target.tlbr returns original-space coords directly.
-                img_info = (640, 640)
-                img_size = (640, 640)
+                img_info = (orig_h, orig_w)
+                img_size = (orig_h, orig_w)
                 online_targets = []
                 det_kps = []  # Keypoints paired with each detection
 
@@ -213,7 +214,6 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                     if best_idx is None or best_idx >= len(det_kps):
                         continue
 
-                    # Store box in original frame space — used by frontend to render overlay
                     dx1 = int(detections[best_idx][0])
                     dy1 = int(detections[best_idx][1])
                     dx2 = int(detections[best_idx][2])
@@ -223,7 +223,6 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                         track_boxes[track_id] = []
                     track_boxes[track_id].append([frame_count, dx1, dy1, dx2, dy2])
 
-                    # Use original-space keypoints for accurate face alignment
                     aimg = face_align.norm_crop(frame, landmark=det_kps[best_idx])
                     vector = recognizer.get_feat(aimg)[0]
 
@@ -235,7 +234,7 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
             for track_id, vectors in track_vectors.items():
                 duration = track_times[track_id]["end"] - track_times[track_id]["start"]
                 
-                if duration < 0.5:
+                if duration < SKIP_TRACK_DURATION:
                     logger.info(f"Skipping short track {track_id}: {duration}s")
                     continue
                 
