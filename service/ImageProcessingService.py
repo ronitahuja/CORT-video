@@ -351,18 +351,16 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                                     logger.warning(f"Invalid box coordinates: {e}")
                                     continue
 
-                            # Create video segment
-                            segments.append(
-                                VideoSegment(
-                                    s3Url=s3_url,
-                                    startTime=float(track_doc.get("startTime", 0)),
-                                    endTime=float(track_doc.get("endTime", 0)),
-                                    boxes=boxes_data,
-                                    fps=float(video_data_doc.get("fps", 0)),
-                                    frameWidth=int(video_data_doc.get("frameWidth", 0)),   
-                                    frameHeight=int(video_data_doc.get("frameHeight", 0)),
-                                )
-                            )
+                            # Append to raw segments list first
+                            segments.append({
+                                "s3Url": s3_url,
+                                "startTime": float(track_doc.get("startTime", 0)),
+                                "endTime": float(track_doc.get("endTime", 0)),
+                                "boxes": boxes_data,
+                                "fps": float(video_data_doc.get("fps", 0)),
+                                "frameWidth": int(video_data_doc.get("frameWidth", 0)),   
+                                "frameHeight": int(video_data_doc.get("frameHeight", 0)),
+                            })
                                                         
                         except Exception as e:
                             logger.exception(f"Error processing point: {str(e)}")
@@ -373,32 +371,58 @@ def create_router(mongo_helper, qdrant_helper, s3_helper):
                 except Exception as e:
                     logger.exception(f"Error processing face {i}: {str(e)}")
                     continue
+            # 1. Group all segments by their distinct Video URL
+            grouped_segments = {}
+            for seg in segments:
+                vid_id = str(seg["s3Url"].split('?')[0])
+                if vid_id not in grouped_segments:
+                    grouped_segments[vid_id] = []
+                grouped_segments[vid_id].append(seg)
+                
             final_output = []
             
-            for seg in segments:
-                vid_id = str(seg.s3Url.split('?')[0])
+            # 2. Process each video's segments cleanly
+            for vid_id, vid_segments in grouped_segments.items():
+                # Sort segments chronologically so we only ever need to compare with the last block
+                vid_segments.sort(key=lambda x: x["startTime"])
                 
-                # Check if we can merge this with an existing segment in our final list
-                merged = False
-                for existing in final_output:
-                    existing_vid_id = str(existing.s3Url.split('?')[0])
+                # Setup the initial first block
+                first_seg = vid_segments[0]
+                start_times = [first_seg["startTime"]]
+                end_times = [first_seg["endTime"]]
+                boxes_lists = [first_seg["boxes"]]
+                
+                # Merge the rest sequentially
+                for seg in vid_segments[1:]:
+                    # Check gap against the most recent block
+                    gap = seg["startTime"] - end_times[-1]
                     
-                    if vid_id == existing_vid_id:
-                        # Calculate gap between them
-                        gap = max(seg.startTime, existing.startTime) - min(seg.endTime, existing.endTime)
+                    if gap < 10:
+                        # Extend the last block
+                        end_times[-1] = max(end_times[-1], seg["endTime"])
+                        boxes_lists[-1].extend(seg["boxes"])
+                    else:
+                        # Append a fresh new block
+                        start_times.append(seg["startTime"])
+                        end_times.append(seg["endTime"])
+                        boxes_lists.append(seg["boxes"])
                         
-                        if gap < 10: # Merge if gap is less than 10 seconds
-                            existing.startTime = min(existing.startTime, seg.startTime)
-                            existing.endTime = max(existing.endTime, seg.endTime)
-                            existing.boxes.extend(seg.boxes)
-                            merged = True
-                            break
+                # 3. Create the finalized strict VideoSegment schema
+                final_seg = VideoSegment(
+                    s3Url=first_seg["s3Url"],
+                    startTime=start_times,
+                    endTime=end_times,
+                    boxes=boxes_lists,
+                    fps=first_seg["fps"],
+                    frameWidth=first_seg["frameWidth"],
+                    frameHeight=first_seg["frameHeight"]
+                )
                 
-                if not merged:
-                    final_output.append(seg)
-
-            for seg in final_output:
-                seg.boxes.sort(key=lambda x: x.frame)
+                # Sort the individual coordinates inside each block by frame
+                for box_list in final_seg.boxes:
+                    box_list.sort(key=lambda x: x.frame)
+                    
+                final_output.append(final_seg)
 
             total_time = time.time() - start_time
             logger.info(

@@ -29,9 +29,9 @@ class Coordinate(BaseModel):
 class VideoSegment(BaseModel):
     """Video segment with face detection information"""
     s3Url: str = Field(..., min_length=1, description="Presigned S3 URL to video")
-    startTime: float = Field(..., ge=0, description="Start time in seconds")
-    endTime: float = Field(..., ge=0, description="End time in seconds")
-    boxes: List[Coordinate] = Field(default=[], description="Face bounding boxes")
+    startTime: List[float] = Field(..., description="List of start times in seconds")
+    endTime: List[float] = Field(..., description="List of end times in seconds")
+    boxes: List[List[Coordinate]] = Field(default=[], description="Lists of face bounding boxes per segment")
     fps: Optional[float] = Field(None, ge=0, description="Frames per second of the video segment")
     frameWidth: Optional[int] = Field(None, ge=0, description="Width of video frames")
     frameHeight: Optional[int] = Field(None, ge=0, description="Height of video frames")
@@ -39,8 +39,13 @@ class VideoSegment(BaseModel):
     @field_validator('endTime')
     @classmethod
     def end_time_must_be_after_start(cls, v, info):
-        if 'startTime' in info.data and v < info.data['startTime']:
-            raise ValueError('endTime must be greater than or equal to startTime')
+        if 'startTime' in info.data:
+            start_times = info.data['startTime']
+            if len(v) != len(start_times):
+                raise ValueError('Length of endTime must match startTime')
+            for st, et in zip(start_times, v):
+                if et < st:
+                    raise ValueError('endTime must be greater than or equal to startTime')
         return v
 
     @field_validator('s3Url')
