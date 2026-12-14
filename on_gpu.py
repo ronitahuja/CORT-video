@@ -14,20 +14,20 @@ os.system("uv pip install onnxruntime-gpu onnx-simplifier --no-build-isolation")
 
 # 2. Create .env file
 env_content = """
-MODEL_DETECTOR_PATH=https://drive.google.com/file/d/13_pg8O3jOVyM1FEh02syduKQVh8B0Wvy/view?usp=drive_link
-MODEL_RECOGNIZER_PATH=https://drive.google.com/file/d/1RP93gcvEtaRokG2NJFiVWLyxe6-2NaR4/view?usp=drive_link
+MODEL_DETECTOR_PATH=
+MODEL_RECOGNIZER_PATH=
 
-AWS_ACCESS_KEY_ID=AKIAYH6WCV2VHG6SVWFX
-AWS_SECRET_ACCESS_KEY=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
-AWS_REGION=ap-south-1
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_REGION=
 
 PORT=50051
 
-MONGO_URI=mongodb+srv://ahujaronit:ronitahuja192003@cluster0.nwl3iev.mongodb.net/?appName=Cluster0
-MONGO_DB=CORT
+MONGO_URI=
+MONGO_DB=CORT=
 
 QDRANT_URL=https://3e81a1b3-ed64-43b4-91dc-1ca66d574113.us-west-2-0.aws.cloud.qdrant.io:6333
-QDRANT_API_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhY2Nlc3MiOiJtIn0.a5vph2-os2VrMenGspp3xjZ3kguMcScU3Y_eCGTMt4I
+QDRANT_API_KEY
 
 VECTOR_SIZE=512
 """
@@ -50,7 +50,7 @@ time.sleep(5)
 
 result = subprocess.run(
     ["tailscale", "up",
-     "--authkey=tskey-auth-kPpiNZKa8V11CNTRL-vXBENgg1FJCcDmvnZCwqHCqxA2F6115i4",
+     "--authkey=tskey-auth-kPpiNZKa8V",
      "--hostname=colab-gpu",
      "--accept-dns=false"],
     capture_output=True, text=True, timeout=30
